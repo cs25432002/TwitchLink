@@ -60,7 +60,7 @@ jobs:
         set -e
         ls dist/TwitchLink
         test -f dist/TwitchLink/TwitchLink.exe
-        RES=$(find dist/TwitchLink -type d -name resources | head -1)
+        RES=dist/TwitchLink/_internal/resources
         echo "resources dir: $RES"
         test -f "$RES/dependencies/windows/ffmpeg.exe"
         test -f "$RES/translations/Translations.json"
