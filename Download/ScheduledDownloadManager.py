@@ -104,7 +104,7 @@ class ScheduledDownload(QtCore.QObject):
         self._updatingChannelData = False
         self._autoUpdateTimer = QtCore.QTimer(parent=self)
         self._autoUpdateTimer.setInterval(Config.CHANNEL_AUTO_UPDATE_INTERVAL)
-        self._autoUpdateTimer.timeout.connect(self.updateChannelData)
+        self._autoUpdateTimer.timeout.connect(self._autoUpdateTimeout)
         self.downloader: StreamDownloader | None = None
         self.status = ScheduledDownloadStatus(parent=self)
         self.updateChannelData()
@@ -173,6 +173,18 @@ class ScheduledDownload(QtCore.QObject):
             App.ScheduledDownloadPubSubManager.unsubscribe(self.channel.id, key=self.getId())
             self._pubSubSubscriber = None
             self.pubSubStateChanged.emit()
+
+    def setAutoUpdateInterval(self, interval: int) -> None:
+        self._autoUpdateTimer.setInterval(interval)
+
+    def getAutoUpdateInterval(self) -> int:
+        return self._autoUpdateTimer.interval()
+
+    def _autoUpdateTimeout(self) -> None:
+        self.updateChannelData()
+
+    def getChannelLogin(self) -> str:
+        return (self.channel.login if self.isChannelRetrieved() else self.preset.channel).lower()
 
     def _syncAutoUpdate(self) -> None:
         if self.isActive() and self.isChannelRetrieved() and self.isOffline():
@@ -351,11 +363,13 @@ class ScheduledDownloadManager(QtCore.QObject):
     downloaderCreatedSignal = QtCore.pyqtSignal(object, object)
     downloaderDestroyedSignal = QtCore.pyqtSignal(object, object)
     downloaderCountChangedSignal = QtCore.pyqtSignal(int)
+    autoUpdateIntervalChangedSignal = QtCore.pyqtSignal(int)
 
     def __init__(self, parent: QtCore.QObject | None = None):
         super().__init__(parent=parent)
         self._blocked = True
         self._enabled = False
+        self._autoUpdateInterval = Config.CHANNEL_AUTO_UPDATE_INTERVAL
         self.scheduledDownloads: dict[uuid.UUID, ScheduledDownload] = {}
         self.runningScheduledDownloads: list[ScheduledDownload] = []
         self._syncState()
@@ -377,6 +391,24 @@ class ScheduledDownloadManager(QtCore.QObject):
 
     def isEnabled(self) -> bool:
         return self._enabled
+
+    def setAutoUpdateInterval(self, interval: int) -> None:
+        interval = max(Config.CHANNEL_AUTO_UPDATE_INTERVAL_MIN, min(Config.CHANNEL_AUTO_UPDATE_INTERVAL_MAX, int(interval)))
+        if interval != self._autoUpdateInterval:
+            self._autoUpdateInterval = interval
+            for scheduledDownload in self.scheduledDownloads.values():
+                scheduledDownload.setAutoUpdateInterval(self._autoUpdateInterval)
+            self.autoUpdateIntervalChangedSignal.emit(self._autoUpdateInterval)
+
+    def getAutoUpdateInterval(self) -> int:
+        return self._autoUpdateInterval
+
+    def findByChannel(self, channel: str) -> ScheduledDownload | None:
+        channel = channel.lower()
+        for scheduledDownload in self.scheduledDownloads.values():
+            if scheduledDownload.getChannelLogin() == channel:
+                return scheduledDownload
+        return None
 
     def _syncState(self) -> None:
         self._syncScheduledDownloadsBlockedState()
@@ -406,6 +438,7 @@ class ScheduledDownloadManager(QtCore.QObject):
 
     def create(self, scheduledDownloadPreset: ScheduledDownloadPreset) -> uuid.UUID:
         scheduledDownload = ScheduledDownload(scheduledDownloadPreset, parent=self)
+        scheduledDownload.setAutoUpdateInterval(self._autoUpdateInterval)
         scheduledDownload.activeChanged.connect(self._updatePubSubState)
         scheduledDownload.downloaderCreated.connect(self.downloaderCreated)
         scheduledDownload.downloaderDestroyed.connect(self.downloaderDestroyed)

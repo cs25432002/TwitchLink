@@ -10,7 +10,7 @@ from Ui.Components.Widgets.FileNameTemplateInfo import FileNameTemplateInfo
 class ScheduledDownloadSettings(QtWidgets.QDialog, WindowGeometryManager):
     scheduledDownloadUpdated = QtCore.pyqtSignal(ScheduledDownloadPreset)
 
-    def __init__(self, scheduledDownloadPreset: ScheduledDownloadPreset | None = None, parent: QtWidgets.QWidget | None = None):
+    def __init__(self, scheduledDownloadPreset: ScheduledDownloadPreset | None = None, channel: str | None = None, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent=parent)
         self.isEditMode = scheduledDownloadPreset != None
         self.scheduledDownloadPreset = scheduledDownloadPreset if self.isEditMode else ScheduledDownloadPreset()
@@ -19,6 +19,8 @@ class ScheduledDownloadSettings(QtWidgets.QDialog, WindowGeometryManager):
         self.setWindowFlag(QtCore.Qt.WindowType.WindowMaximizeButtonHint)
         self.loadWindowGeometry()
         self.virtualPreset = scheduledDownloadPreset.copy() if self.isEditMode else self.scheduledDownloadPreset
+        if not self.isEditMode and channel != None:
+            self.virtualPreset.setChannel(channel.lower())
         self._ui.channelEdit.setText(self.virtualPreset.channel)
         self._ui.channelEdit.setEnabled(not self.isEditMode)
         self._ui.channelEdit.textChanged.connect(self.channelChanged)

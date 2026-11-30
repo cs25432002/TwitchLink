@@ -7,6 +7,7 @@ from Services.Utils.OSUtils import OSUtils
 from Services.Utils.SystemUtils import SystemUtils
 from Services.Logging.Logger import Logger
 from Download.History import DownloadOptionHistory
+from Download.Downloader.Core.Engine.Config import Config as DownloadEngineConfig
 
 from PyQt6 import QtCore
 
@@ -222,16 +223,20 @@ class ScheduledDownloads(Serializable):
     def __init__(self):
         self._enabled = False
         self._scheduledDownloadPresets = []
+        self._autoUpdateInterval = DownloadEngineConfig.CHANNEL_AUTO_UPDATE_INTERVAL
 
     def __setup__(self):
+        App.ScheduledDownloadManager.setAutoUpdateInterval(self._autoUpdateInterval)
         App.ScheduledDownloadManager.setEnabled(self._enabled)
         App.ScheduledDownloadManager.setPresets(self._scheduledDownloadPresets)
         del self._enabled
         del self._scheduledDownloadPresets
+        del self._autoUpdateInterval
 
     def __save__(self):
         self._enabled = App.ScheduledDownloadManager.isEnabled()
         self._scheduledDownloadPresets = App.ScheduledDownloadManager.getPresets()
+        self._autoUpdateInterval = App.ScheduledDownloadManager.getAutoUpdateInterval()
         return super().__save__()
 
 

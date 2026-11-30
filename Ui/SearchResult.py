@@ -4,6 +4,8 @@ from Services.PartnerContent.PartnerContentInFeedWidgetListViewer import Partner
 from Services.Twitch.GQL import TwitchGQLAPI
 from Services.Twitch.GQL import TwitchGQLModels
 
+import uuid
+
 
 class SearchResult(QtWidgets.QWidget):
     accountPageShowRequested = QtCore.pyqtSignal()
@@ -82,6 +84,7 @@ class SearchResult(QtWidgets.QWidget):
             self._ui.sortOrFilter.currentIndexChanged.connect(self.setSearchOptions)
             self._ui.refreshChannelButton.clicked.connect(self.refreshChannel)
             Utils.setIconViewer(self._ui.refreshChannelButton, Icons.RELOAD)
+            self._setupAutoDownloadButton()
             self._ui.refreshVideoListButton.clicked.connect(self.refreshVideoList)
             Utils.setIconViewer(self._ui.refreshVideoListButton, Icons.RELOAD)
             self._ui.openInWebBrowserButton.clicked.connect(self.openInWebBrowser)
@@ -101,6 +104,51 @@ class SearchResult(QtWidgets.QWidget):
             self._ui.controlArea.hide()
             self.addVideos([self.data])
             self.setLoading(False)
+
+    def _setupAutoDownloadButton(self) -> None:
+        self._autoDownloadButton = QtWidgets.QPushButton(parent=self._ui.refreshChannelButton.parentWidget())
+        self._autoDownloadButton.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
+        self._autoDownloadButton.clicked.connect(self.autoDownloadButtonClicked)
+        layout = self._ui.refreshChannelButton.parentWidget().layout()
+        layout.insertWidget(layout.indexOf(self._ui.refreshChannelButton), self._autoDownloadButton)
+        App.ScheduledDownloadManager.createdSignal.connect(self._scheduledDownloadsChanged)
+        App.ScheduledDownloadManager.destroyedSignal.connect(self._scheduledDownloadsChanged)
+        App.ScheduledDownloadManager.enabledChangedSignal.connect(self._scheduledDownloadsChanged)
+        self.showAutoDownloadState()
+
+    def _scheduledDownloadsChanged(self, *args) -> None:
+        self.showAutoDownloadState()
+
+    def getAutoDownload(self):
+        return App.ScheduledDownloadManager.findByChannel(self.channel.login)
+
+    def showAutoDownloadState(self) -> None:
+        if self.getAutoDownload() == None:
+            self._autoDownloadButton.setText(T("#Auto-download when live"))
+            self._autoDownloadButton.setToolTip(T("#Periodically check whether this channel is live and start downloading automatically when the stream starts."))
+        else:
+            self._autoDownloadButton.setText(T("#Stop auto-download"))
+            self._autoDownloadButton.setToolTip(T("#This channel is being watched. The live stream will be downloaded automatically when it starts.\nYou can manage it in the Scheduled Downloads page."))
+
+    def autoDownloadButtonClicked(self) -> None:
+        scheduledDownload = self.getAutoDownload()
+        if scheduledDownload == None:
+            scheduledDownloadSettings = Ui.ScheduledDownloadSettings(channel=self.channel.login, parent=self)
+            scheduledDownloadSettings.scheduledDownloadUpdated.connect(self._createAutoDownload, QtCore.Qt.ConnectionType.QueuedConnection)
+            scheduledDownloadSettings.exec()
+        else:
+            if scheduledDownload.isDownloading():
+                Utils.info("warning", "#This channel is currently being downloaded.\nStop the download in the Scheduled Downloads page first.", parent=self)
+                return
+            if Utils.ask("warning", T("#Stop watching {channel} and cancel the automatic download?", channel=self.channel.displayName), contentTranslate=False, parent=self):
+                App.ScheduledDownloadManager.remove(scheduledDownload.getId())
+
+    def _createAutoDownload(self, scheduledDownloadPreset) -> uuid.UUID:
+        scheduledDownloadId = App.ScheduledDownloadManager.create(scheduledDownloadPreset)
+        if not App.ScheduledDownloadManager.isEnabled():
+            App.ScheduledDownloadManager.setEnabled(True)
+        Utils.info("information", T("#Watching {channel}.\nThe channel is checked every {seconds} seconds and the download will start automatically when the stream goes live.\nThe app must stay open for this to work.", channel=self.channel.displayName, seconds=App.ScheduledDownloadManager.getAutoUpdateInterval() // 1000), contentTranslate=False, parent=self)
+        return scheduledDownloadId
 
     def refreshChannel(self) -> None:
         self._ui.refreshChannelButton.setEnabled(False)

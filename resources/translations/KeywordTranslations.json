@@ -590,5 +590,9 @@
   "save-as": {
     "en": "Save As",
     "ko": "다른 이름으로 저장"
+  },
+  "seconds-short": {
+    "en": "sec",
+    "ko": "초"
   }
 }

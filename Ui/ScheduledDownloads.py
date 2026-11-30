@@ -1,5 +1,6 @@
 from Core.Ui import *
 from Services.Messages import Messages
+from Download.Downloader.Core.Engine.Config import Config as DownloadEngineConfig
 from Services.PartnerContent.PartnerContentInFeedWidgetListViewer import PartnerContentInFeedWidgetListViewer
 
 import uuid
@@ -16,6 +17,7 @@ class ScheduledDownloads(QtWidgets.QWidget):
         self._ui.enableButton.clicked.connect(self.enableButtonClicked)
         self._enableButtonIconViewer = Utils.setIconViewer(self._ui.enableButton, Icons.TOGGLE_OFF)
         self.showEnableState()
+        self._setupAutoUpdateIntervalEdit()
         self._widgetListViewer = PartnerContentInFeedWidgetListViewer(self._ui.previewWidgetView, partnerContentSize=QtCore.QSize(320, 100), parent=self)
         self.showStats()
         self._ui.addScheduledDownloadButton.clicked.connect(self.addScheduledDownload)
@@ -31,6 +33,24 @@ class ScheduledDownloads(QtWidgets.QWidget):
 
     def _setupThemeStyle(self) -> None:
         self._ui.stackedWidget.setStyleSheet(f"#stackedWidget {{background-color: {App.Instance.palette().color(QtGui.QPalette.ColorGroup.Normal, QtGui.QPalette.ColorRole.Base).name()};}}")
+
+    def _setupAutoUpdateIntervalEdit(self) -> None:
+        self._autoUpdateIntervalLabel = QtWidgets.QLabel(T("#Live check interval"), parent=self._ui.controlArea)
+        self._autoUpdateIntervalLabel.setToolTip(T("#How often offline channels are checked to see whether they have gone live."))
+        self._autoUpdateIntervalEdit = QtWidgets.QSpinBox(parent=self._ui.controlArea)
+        self._autoUpdateIntervalEdit.setRange(DownloadEngineConfig.CHANNEL_AUTO_UPDATE_INTERVAL_MIN // 1000, DownloadEngineConfig.CHANNEL_AUTO_UPDATE_INTERVAL_MAX // 1000)
+        self._autoUpdateIntervalEdit.setSingleStep(15)
+        self._autoUpdateIntervalEdit.setSuffix(f" {T('seconds-short')}")
+        self._autoUpdateIntervalEdit.setToolTip(self._autoUpdateIntervalLabel.toolTip())
+        self._autoUpdateIntervalEdit.setValue(App.ScheduledDownloadManager.getAutoUpdateInterval() // 1000)
+        self._autoUpdateIntervalEdit.valueChanged.connect(self.autoUpdateIntervalChanged)
+        layout = self._ui.controlArea.layout()
+        index = layout.indexOf(self._ui.enableButton)
+        layout.insertWidget(index, self._autoUpdateIntervalEdit)
+        layout.insertWidget(index, self._autoUpdateIntervalLabel)
+
+    def autoUpdateIntervalChanged(self, value: int) -> None:
+        App.ScheduledDownloadManager.setAutoUpdateInterval(value * 1000)
 
     def showEnableState(self) -> None:
         enabled = App.ScheduledDownloadManager.isEnabled()

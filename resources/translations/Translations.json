@@ -554,5 +554,41 @@
   "#Attempting to start a new download based on your download history.\nFile data and download settings are generated based on this history and may differ from the current {contentType}. ({properties}, etc.)": {
     "en": "Attempting to start a new download based on your download history.\nFile data and download settings are generated based on this history and may differ from the current {contentType}. ({properties}, etc.)",
     "ko": "다운로드 기록을 바탕으로 새 다운로드를 시작하려 합니다.\n파일 정보 및 다운로드 설정이 이 기록을 바탕으로 생성되며 현재의 {contentType}와(과) 다를 수 있습니다. ({properties} 등)"
+  },
+  "#Live check interval": {
+    "en": "Live check interval",
+    "ko": "방송 확인 주기"
+  },
+  "#How often offline channels are checked to see whether they have gone live.": {
+    "en": "How often offline channels are checked to see whether they have gone live.",
+    "ko": "오프라인 채널의 방송 시작 여부를 확인하는 주기입니다."
+  },
+  "#Auto-download when live": {
+    "en": "Auto-download when live",
+    "ko": "방송 시작 시 자동 다운로드"
+  },
+  "#Periodically check whether this channel is live and start downloading automatically when the stream starts.": {
+    "en": "Periodically check whether this channel is live and start downloading automatically when the stream starts.",
+    "ko": "이 채널의 방송 여부를 주기적으로 확인하고 방송이 시작되면 자동으로 다운로드를 시작합니다."
+  },
+  "#Stop auto-download": {
+    "en": "Stop auto-download",
+    "ko": "자동 다운로드 중지"
+  },
+  "#This channel is being watched. The live stream will be downloaded automatically when it starts.\nYou can manage it in the Scheduled Downloads page.": {
+    "en": "This channel is being watched. The live stream will be downloaded automatically when it starts.\nYou can manage it in the Scheduled Downloads page.",
+    "ko": "이 채널을 감시 중입니다. 방송이 시작되면 자동으로 다운로드됩니다.\n예약 다운로드 페이지에서 관리할 수 있습니다."
+  },
+  "#This channel is currently being downloaded.\nStop the download in the Scheduled Downloads page first.": {
+    "en": "This channel is currently being downloaded.\nStop the download in the Scheduled Downloads page first.",
+    "ko": "이 채널은 현재 다운로드 중입니다.\n먼저 예약 다운로드 페이지에서 다운로드를 중지하세요."
+  },
+  "#Stop watching {channel} and cancel the automatic download?": {
+    "en": "Stop watching {channel} and cancel the automatic download?",
+    "ko": "{channel} 채널 감시를 중지하고 자동 다운로드를 취소하시겠습니까?"
+  },
+  "#Watching {channel}.\nThe channel is checked every {seconds} seconds and the download will start automatically when the stream goes live.\nThe app must stay open for this to work.": {
+    "en": "Watching {channel}.\nThe channel is checked every {seconds} seconds and the download will start automatically when the stream goes live.\nThe app must stay open for this to work.",
+    "ko": "{channel} 채널을 감시합니다.\n{seconds}초마다 채널을 확인하며 방송이 시작되면 자동으로 다운로드를 시작합니다.\n프로그램이 실행 중이어야 동작합니다."
   }
 }
