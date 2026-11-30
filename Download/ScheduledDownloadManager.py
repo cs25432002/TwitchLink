@@ -1,5 +1,6 @@
 from Core import App
 from Core.GlobalExceptions import Exceptions
+from Core.Config import Config as CoreConfig
 from Services.Utils.Utils import Utils
 from Services.Twitch.GQL import TwitchGQLAPI
 from Services.Twitch.GQL import TwitchGQLModels
@@ -18,6 +19,8 @@ from Ui.Components.Utils.FileNameGenerator import FileNameGenerator
 
 from PyQt6 import QtCore
 
+import json
+import os
 import uuid
 
 
@@ -370,6 +373,7 @@ class ScheduledDownloadManager(QtCore.QObject):
         self._blocked = True
         self._enabled = False
         self._autoUpdateInterval = Config.CHANNEL_AUTO_UPDATE_INTERVAL
+        self._loadAutoUpdateInterval()
         self.scheduledDownloads: dict[uuid.UUID, ScheduledDownload] = {}
         self.runningScheduledDownloads: list[ScheduledDownload] = []
         self._syncState()
@@ -398,7 +402,28 @@ class ScheduledDownloadManager(QtCore.QObject):
             self._autoUpdateInterval = interval
             for scheduledDownload in self.scheduledDownloads.values():
                 scheduledDownload.setAutoUpdateInterval(self._autoUpdateInterval)
+            self._saveAutoUpdateInterval()
             self.autoUpdateIntervalChangedSignal.emit(self._autoUpdateInterval)
+
+    # Stored in a separate file (not settings.json) so that settings.json stays
+    # compatible with the official TwitchLink build, which rejects unknown keys.
+    AUTO_UPDATE_SETTINGS_FILE = os.path.join(CoreConfig.APPDATA_PATH, "auto-record-on-live.json")
+
+    def _loadAutoUpdateInterval(self) -> None:
+        try:
+            with open(self.AUTO_UPDATE_SETTINGS_FILE, "r", encoding="utf-8") as file:
+                interval = int(json.load(file)["autoUpdateInterval"])
+            self._autoUpdateInterval = max(Config.CHANNEL_AUTO_UPDATE_INTERVAL_MIN, min(Config.CHANNEL_AUTO_UPDATE_INTERVAL_MAX, interval))
+        except:
+            pass
+
+    def _saveAutoUpdateInterval(self) -> None:
+        try:
+            os.makedirs(CoreConfig.APPDATA_PATH, exist_ok=True)
+            with open(self.AUTO_UPDATE_SETTINGS_FILE, "w", encoding="utf-8") as file:
+                json.dump({"autoUpdateInterval": self._autoUpdateInterval}, file)
+        except:
+            pass
 
     def getAutoUpdateInterval(self) -> int:
         return self._autoUpdateInterval

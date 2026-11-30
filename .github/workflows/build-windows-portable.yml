@@ -1,0 +1,94 @@
+name: Build Windows Portable (auto-record-on-live)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - auto-record-on-live
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-windows-portable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-2025
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PYTHON_VERSION: '3.12'
+      APP_NAME: TwitchLink
+      ZIP_NAME: TwitchLink-auto-record-on-live-windows.zip
+      RELEASE_TAG: v-auto-record-${{ github.run_number }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        sparse-checkout: |
+          /*
+          !/.github/build/macos
+          !/resources/dependencies/macos
+        sparse-checkout-cone-mode: false
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pyinstaller
+
+    - name: Prepare build files
+      run: cp .github/build/windows/TwitchLink.spec .
+
+    - name: Build executable
+      run: pyinstaller --noconfirm TwitchLink.spec
+
+    - name: Check build output
+      run: |
+        set -e
+        ls dist/TwitchLink
+        test -f dist/TwitchLink/TwitchLink.exe
+        RES=$(find dist/TwitchLink -type d -name resources | head -1)
+        echo "resources dir: $RES"
+        test -f "$RES/dependencies/windows/ffmpeg.exe"
+        test -f "$RES/translations/Translations.json"
+        test -f "$RES/ui/searchResult.ui"
+        grep -q "Auto-download when live" "$RES/translations/Translations.json"
+
+    - name: Zip
+      shell: pwsh
+      run: Compress-Archive -Path dist/TwitchLink -DestinationPath $env:ZIP_NAME -CompressionLevel Optimal
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: TwitchLink-auto-record-on-live-windows
+        path: ${{ env.ZIP_NAME }}
+        retention-days: 30
+
+    - name: Create prerelease
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release create "$RELEASE_TAG" "$ZIP_NAME" \
+          --repo "$GITHUB_REPOSITORY" \
+          --target "$GITHUB_SHA" \
+          --prerelease \
+          --title "TwitchLink 3.5.7 + Auto-download when live (build ${{ github.run_number }})" \
+          --notes "Unofficial portable Windows build of the auto-record-on-live branch (commit $GITHUB_SHA).
+
+        Usage: download $ZIP_NAME, extract it to a new folder, and run TwitchLink\\TwitchLink.exe.
+
+        New: on a searched channel page, click 'Auto-download when live' to watch an offline channel; the download starts automatically when the stream goes live. The check interval can be changed on the Scheduled Downloads page (default 60 seconds)."
