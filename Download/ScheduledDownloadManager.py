@@ -190,7 +190,9 @@ class ScheduledDownload(QtCore.QObject):
         return (self.channel.login if self.isChannelRetrieved() else self.preset.channel).lower()
 
     def _syncAutoUpdate(self) -> None:
-        if self.isActive() and self.isChannelRetrieved() and self.isOffline():
+        # Keep polling while the channel is live as well, so that the live state, title and viewer count
+        # stay up to date even when PubSub events are not delivered (e.g. blocked network / service changes).
+        if self.isActive() and self.isChannelRetrieved():
             self._autoUpdateTimer.start()
         else:
             self._autoUpdateTimer.stop()
@@ -213,11 +215,12 @@ class ScheduledDownload(QtCore.QObject):
     def _channelDataUpdateResult(self, response: TwitchGQLAPI.TwitchGQLResponse) -> None:
         if response.getError() == None:
             isFirst = not self.isChannelRetrieved()
+            wasOnline = not isFirst and self.isOnline()
             self.channel = response.getData()
             self.channelDataUpdated.emit()
             if isFirst:
                 self._syncEnabledState()
-            else:
+            elif not wasOnline or self.status.isNone():
                 self.startDownloadIfOnline()
         self._updatingChannelData = False
         self.channelDataUpdateFinished.emit()

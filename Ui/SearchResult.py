@@ -4,6 +4,7 @@ from Services.PartnerContent.PartnerContentInFeedWidgetListViewer import Partner
 from Services.Twitch.GQL import TwitchGQLAPI
 from Services.Twitch.GQL import TwitchGQLModels
 
+import typing
 import uuid
 
 
@@ -109,8 +110,13 @@ class SearchResult(QtWidgets.QWidget):
         self._autoDownloadButton = QtWidgets.QPushButton(parent=self._ui.refreshChannelButton.parentWidget())
         self._autoDownloadButton.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
         self._autoDownloadButton.clicked.connect(self.autoDownloadButtonClicked)
+        self._autoDownloadStatusLabel = QtWidgets.QLabel(parent=self._ui.refreshChannelButton.parentWidget())
+        self._autoDownloadStatusLabel.hide()
         layout = self._ui.refreshChannelButton.parentWidget().layout()
+        layout.insertWidget(layout.indexOf(self._ui.refreshChannelButton), self._autoDownloadStatusLabel)
         layout.insertWidget(layout.indexOf(self._ui.refreshChannelButton), self._autoDownloadButton)
+        self._watchedScheduledDownload = None
+        self._watchedDownloader = None
         App.ScheduledDownloadManager.createdSignal.connect(self._scheduledDownloadsChanged)
         App.ScheduledDownloadManager.destroyedSignal.connect(self._scheduledDownloadsChanged)
         App.ScheduledDownloadManager.enabledChangedSignal.connect(self._scheduledDownloadsChanged)
@@ -122,7 +128,96 @@ class SearchResult(QtWidgets.QWidget):
     def getAutoDownload(self):
         return App.ScheduledDownloadManager.findByChannel(self.channel.login)
 
+    @staticmethod
+    def _safeDisconnect(signal: QtCore.pyqtBoundSignal, slot: typing.Callable) -> None:
+        try:
+            signal.disconnect(slot)
+        except (TypeError, RuntimeError):
+            pass
+
+    def _watchScheduledDownload(self, scheduledDownload) -> None:
+        if scheduledDownload is self._watchedScheduledDownload:
+            return
+        if self._watchedScheduledDownload != None:
+            self._watchDownloader(None)
+            previous = self._watchedScheduledDownload
+            self._safeDisconnect(previous.status.updated, self._updateAutoDownloadStatus)
+            self._safeDisconnect(previous.activeChanged, self._updateAutoDownloadStatus)
+            self._safeDisconnect(previous.channelDataUpdated, self._scheduledChannelDataUpdated)
+            self._safeDisconnect(previous.downloaderCreated, self._scheduledDownloaderChanged)
+            self._safeDisconnect(previous.downloaderDestroyed, self._scheduledDownloaderChanged)
+        self._watchedScheduledDownload = scheduledDownload
+        if scheduledDownload != None:
+            scheduledDownload.status.updated.connect(self._updateAutoDownloadStatus)
+            scheduledDownload.activeChanged.connect(self._updateAutoDownloadStatus)
+            scheduledDownload.channelDataUpdated.connect(self._scheduledChannelDataUpdated)
+            scheduledDownload.downloaderCreated.connect(self._scheduledDownloaderChanged)
+            scheduledDownload.downloaderDestroyed.connect(self._scheduledDownloaderChanged)
+            self._watchDownloader(scheduledDownload.downloader)
+            self._scheduledChannelDataUpdated()
+
+    def _watchDownloader(self, downloader) -> None:
+        if downloader is self._watchedDownloader:
+            return
+        if self._watchedDownloader != None:
+            self._safeDisconnect(self._watchedDownloader.progress.updated, self._updateAutoDownloadStatus)
+            self._safeDisconnect(self._watchedDownloader.status.updated, self._updateAutoDownloadStatus)
+        self._watchedDownloader = downloader
+        if downloader != None:
+            downloader.progress.updated.connect(self._updateAutoDownloadStatus)
+            downloader.status.updated.connect(self._updateAutoDownloadStatus)
+
+    def _scheduledDownloaderChanged(self, *args) -> None:
+        if self._watchedScheduledDownload != None:
+            self._watchDownloader(self._watchedScheduledDownload.downloader)
+        self._updateAutoDownloadStatus()
+
+    def _getStreamKey(self, channel: TwitchGQLModels.Channel) -> tuple:
+        return (channel.stream != None, None if channel.stream == None else channel.stream.id)
+
+    def _scheduledChannelDataUpdated(self) -> None:
+        scheduledDownload = self._watchedScheduledDownload
+        if scheduledDownload != None and scheduledDownload.isChannelRetrieved():
+            channel = scheduledDownload.channel
+            if self._getStreamKey(channel) != self._shownStreamKey:
+                self.showChannel(channel)
+            elif channel.stream != None:
+                self._ui.viewerCount.setText(channel.stream.viewersCount)
+        self._updateAutoDownloadStatus()
+
+    def _updateAutoDownloadStatus(self, *args) -> None:
+        scheduledDownload = self._watchedScheduledDownload
+        if scheduledDownload == None:
+            self._autoDownloadStatusLabel.hide()
+            return
+        toolTip = ""
+        if not scheduledDownload.isActive():
+            text = T("#Auto-download is turned off")
+        elif scheduledDownload.status.isGeneratingPlayback():
+            text = T("#Auto-download: preparing", ellipsis=True)
+        elif scheduledDownload.status.isDownloading() and scheduledDownload.downloader != None:
+            downloader = scheduledDownload.downloader
+            if downloader.status.terminateState.isInProgress():
+                text = T("stopping", ellipsis=True)
+            elif downloader.status.isPreparing():
+                text = T("#Auto-download: preparing", ellipsis=True)
+            else:
+                text = T("#Auto-downloading: {duration} / {size}", duration=Utils.formatMilliseconds(downloader.progress.milliseconds), size=downloader.progress.size)
+            toolTip = downloader.downloadInfo.getAbsoluteFileName()
+        elif scheduledDownload.status.isDownloaderError() and isinstance(scheduledDownload.status.getError(), Exceptions.AbortRequested):
+            text = T("#Auto-download stopped. Waiting for the next stream")
+        elif scheduledDownload.status.isError() or scheduledDownload.status.isDownloaderError():
+            text = T("#Auto-download error")
+            toolTip = str(scheduledDownload.status.getError())
+        else:
+            text = T("#Waiting for the stream to start")
+        self._autoDownloadStatusLabel.setText(text)
+        self._autoDownloadStatusLabel.setToolTip(toolTip)
+        self._autoDownloadStatusLabel.show()
+
     def showAutoDownloadState(self) -> None:
+        self._watchScheduledDownload(self.getAutoDownload())
+        self._updateAutoDownloadStatus()
         if self.getAutoDownload() == None:
             self._autoDownloadButton.setText(T("#Auto-download when live"))
             self._autoDownloadButton.setToolTip(T("#Periodically check whether this channel is live and start downloading automatically when the stream starts."))
@@ -166,6 +261,7 @@ class SearchResult(QtWidgets.QWidget):
 
     def showChannel(self, channel: TwitchGQLModels.Channel) -> None:
         self.channel = channel
+        self._shownStreamKey = self._getStreamKey(channel)
         self.setWindowTitle(self.channel.displayName)
         self._ui.windowTitleLabel.setText(T("#{channel}'s channel", channel=self.channel.displayName))
         if self.channel.stream == None:

@@ -590,5 +590,29 @@
   "#Watching {channel}.\nThe channel is checked every {seconds} seconds and the download will start automatically when the stream goes live.\nThe app must stay open for this to work.": {
     "en": "Watching {channel}.\nThe channel is checked every {seconds} seconds and the download will start automatically when the stream goes live.\nThe app must stay open for this to work.",
     "ko": "{channel} 채널을 감시합니다.\n{seconds}초마다 채널을 확인하며 방송이 시작되면 자동으로 다운로드를 시작합니다.\n프로그램이 실행 중이어야 동작합니다."
+  },
+  "#Auto-download is turned off": {
+    "en": "Auto-download is turned off",
+    "ko": "자동 다운로드가 꺼져 있습니다"
+  },
+  "#Auto-download: preparing": {
+    "en": "Auto-download: preparing",
+    "ko": "자동 다운로드: 준비 중"
+  },
+  "#Auto-downloading: {duration} / {size}": {
+    "en": "Auto-downloading: {duration} / {size}",
+    "ko": "자동 다운로드 중: {duration} / {size}"
+  },
+  "#Auto-download error": {
+    "en": "Auto-download error",
+    "ko": "자동 다운로드 오류"
+  },
+  "#Waiting for the stream to start": {
+    "en": "Waiting for the stream to start",
+    "ko": "방송 시작 대기 중"
+  },
+  "#Auto-download stopped. Waiting for the next stream": {
+    "en": "Auto-download stopped. Waiting for the next stream",
+    "ko": "자동 다운로드가 중지되었습니다. 다음 방송을 기다리는 중"
   }
 }
